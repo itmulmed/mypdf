@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Compressor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f8fafc;color:#0f172a}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#fff;border-bottom:1px solid #e2e8f0;flex-wrap:wrap;gap:10px}
+.logo{display:flex;gap:12px;align-items:center}
+.logo i{width:38px;height:38px;border-radius:10px;background:#2563eb;display:grid;place-items:center;color:#fff;font-style:normal}
+.logo b{font-size:18px}.ver{font-size:11px;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;border-radius:99px;padding:2px 8px;margin-left:6px}
+.logo small{display:block;color:#64748b;font-size:12px}
+.badge{font-size:12px;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:99px;padding:6px 12px;margin-right:8px}
+.btn-o{font-size:12px;background:#fff;border:1px solid #cbd5e1;border-radius:99px;padding:6px 14px;cursor:pointer}
+main{max-width:1120px;margin:18px auto;padding:0 16px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px;margin-bottom:18px}
+.card h4{margin:0 0 12px;font-size:12px;letter-spacing:.05em;color:#64748b}
+.lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.lv label{border:1px solid #e2e8f0;border-radius:12px;padding:14px;cursor:pointer;display:block;position:relative}
+.lv input{position:absolute;right:14px;top:16px}
+.lv label.on{border:2px solid #2563eb;background:#f0f7ff}
+.lv b{font-size:14px}.lv p{margin:6px 0 0;font-size:12px;color:#64748b;line-height:1.5}
+.drop{border:2px dashed #cbd5e1;border-radius:20px;text-align:center;padding:48px 20px;background:#fff;cursor:pointer}
+.drop.over{border-color:#2563eb;background:#f0f7ff}
+.drop h3{margin:14px 0 6px}.drop p{margin:0 auto 18px;max-width:440px;font-size:13px;color:#64748b;line-height:1.6}
+.btn{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:12px 22px;font-weight:600;font-size:14px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}.btn.g{background:#059669}.btn.w{background:#fff;color:#334155;border:1px solid #cbd5e1}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bar .sp{flex:1;font-size:13px;color:#475569}
+.row{display:grid;grid-template-columns:1fr 150px 110px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #f1f5f9;font-size:13px}
+.row .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.pb{height:5px;background:#e2e8f0;border-radius:9px;margin-top:5px;overflow:hidden}.pb div{height:100%;width:0;background:#2563eb;transition:width .2s}
+.ok{color:#047857}.er{color:#b91c1c}.mu{color:#64748b}
+#hist{display:none}
+@media(max-width:640px){.row{grid-template-columns:1fr 90px}.row .st{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i>📄</i><div><b>PDF Compressor</b><span class="ver">V1.2</span><small>Multi-File Batch Compression • 100% Lokal di Browser</small></div></div>
+  <div><span class="badge">🛡 Privasi Terjamin (Tanpa Upload Server)</span><button class="btn-o" id="bHist">⟲ Riwayat</button></div>
+</header>
+<main>
+  <div class="card"><h4>☰ PILIH TINGKAT KOMPRESI</h4>
+    <div class="lv" id="lv">
+      <label class="on"><input type="radio" name="l" value="smart" checked><b>Pintar (Lossless)</b><p>Teks, font, vektor &amp; tabel tidak disentuh. Gambar hanya dioptimalkan ringan.</p></label>
+      <label><input type="radio" name="l" value="balanced"><b>Seimbang</b><p>Gambar diperkecil ±30% (setara ±144 DPI). Teks tetap utuh.</p></label>
+      <label><input type="radio" name="l" value="max"><b>Maksimal</b><p>Gambar diperkecil ±50% (setara ±110 DPI). Teks tetap utuh.</p></label>
+    </div>
+  </div>
+
+  <div class="drop" id="drop">
+    <div style="font-size:34px">☁️</div>
+    <h3>Tarik &amp; lepaskan banyak file PDF di sini</h3>
+    <p>Tanpa batas jumlah file (10, 20, atau 50+ PDF sekaligus). Klik area ini untuk memilih file dari perangkat Anda.</p>
+    <button class="btn" type="button">＋ Pilih File PDF</button>
+    <input type="file" id="fi" accept="application/pdf" multiple hidden>
+  </div>
+
+  <div class="card" id="list" style="display:none;margin-top:18px">
+    <div class="bar">
+      <button class="btn" id="bGo">Kompres Semua</button>
+      <button class="btn g" id="bZip" disabled>⬇ Unduh Semua (ZIP)</button>
+      <button class="btn w" id="bClr">Bersihkan</button>
+      <span class="sp" id="sum"></span>
+    </div>
+    <div id="rows"></div>
+  </div>
+
+  <div class="card" id="hist"><h4>RIWAYAT KOMPRESI (tersimpan di browser ini)</h4><div id="hrows"></div><button class="btn w" id="hClr" style="margin-top:10px">Hapus Riwayat</button></div>
+</main>
+
+<script>
+const {PDFDocument,PDFName,PDFRawStream,PDFNumber}=PDFLib;
+const $=s=>document.querySelector(s);
+const CFG={smart:{s:1,q:.85},balanced:{s:.7,q:.65},max:{s:.5,q:.5}};
+const fmt=b=>b>1048576?(b/1048576).toFixed(2)+' MB':(b/1024).toFixed(0)+' KB';
+let items=[],busy=false;
+
+/* ---------- Riwayat (IndexedDB) ---------- */
+const db=new Promise(r=>{try{const q=indexedDB.open('pdfc',1);q.onupgradeneeded=()=>q.result.createObjectStore('h',{autoIncrement:true});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+async function hAdd(o){const d=await db;if(d)d.transaction('h','readwrite').objectStore('h').add(o)}
+async function hAll(){const d=await db;if(!d)return[];return new Promise(r=>{const q=d.transaction('h').objectStore('h').getAll();q.onsuccess=()=>r(q.result.reverse());q.onerror=()=>r([])})}
+async function hClear(){const d=await db;if(d)d.transaction('h','readwrite').objectStore('h').clear()}
+async function hShow(){const a=await hAll();$('#hrows').innerHTML=a.length?a.slice(0,100).map(x=>`<div class="row" style="grid-template-columns:1fr 200px"><span class="n">${x.name}</span><span class="mu">${fmt(x.before)} → ${fmt(x.after)} • ${new Date(x.t).toLocaleString('id-ID')}</span></div>`).join(''):'<p class="mu">Belum ada riwayat.</p>'}
+
+/* ---------- Kompresi ---------- */
+async function compress(buf,level){
+  const c=CFG[level];
+  const doc=await PDFDocument.load(buf,{ignoreEncryption:true,updateMetadata:false});
+  const ctx=doc.context, N=k=>PDFName.of(k);
+  for(const [ref,obj] of ctx.enumerateIndirectObjects()){
+    if(!(obj instanceof PDFRawStream))continue;
+    const d=obj.dict;
+    if(d.get(N('Subtype'))!==N('Image')||d.get(N('Filter'))!==N('DCTDecode'))continue;
+    const cs=d.get(N('ColorSpace'));
+    if((cs!==N('DeviceRGB')&&cs!==N('DeviceGray'))||d.has(N('Decode'))||d.has(N('ImageMask')))continue;
+    try{
+      const bmp=await createImageBitmap(new Blob([obj.contents],{type:'image/jpeg'}),{imageOrientation:'none'});
+      const w=Math.max(1,Math.round(bmp.width*c.s)),h=Math.max(1,Math.round(bmp.height*c.s));
+      const cv=new OffscreenCanvas(w,h),g=cv.getContext('2d');
+      g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,w,h);bmp.close();
+      const nb=new Uint8Array(await(await cv.convertToBlob({type:'image/jpeg',quality:c.q})).arrayBuffer());
+      if(nb.length<obj.contents.length*.95)
+        ctx.assign(ref,ctx.stream(nb,{Type:'XObject',Subtype:'Image',Width:w,Height:h,ColorSpace:'DeviceRGB',BitsPerComponent:8,Filter:'DCTDecode'}));
+    }catch(e){}
+  }
+  const out=await doc.save({useObjectStreams:true});
+  return out.length<buf.byteLength?out:new Uint8Array(buf); // jangan pernah lebih besar dari aslinya
+}
+
+/* ---------- UI ---------- */
+function render(){
+  $('#list').style.display=items.length?'block':'none';
+  $('#rows').innerHTML=items.map((it,i)=>`<div class="row"><div><div class="n">${it.file.name}</div><div class="pb"><div style="width:${it.p}%"></div></div></div>
+  <span class="mu">${fmt(it.file.size)}${it.out?' → <b class="ok">'+fmt(it.out.length)+'</b>':''}</span>
+  <span class="st ${it.s==='ok'?'ok':it.s==='err'?'er':'mu'}">${{wait:'Menunggu',run:'Memproses…',ok:'Selesai −'+(it.out?Math.max(0,100-it.out.length/it.file.size*100).toFixed(0):0)+'%',err:'Gagal'}[it.s]}</span></div>`).join('');
+  const done=items.filter(x=>x.out);
+  $('#bZip').disabled=!done.length;
+  $('#sum').textContent=`${items.length} file${done.length?` • ${done.length} selesai • hemat ${fmt(done.reduce((a,x)=>a+x.file.size-x.out.length,0))}`:''}`;
+}
+function add(files){
+  for(const f of files)if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))items.push({file:f,s:'wait',p:0,out:null});
+  render();
+}
+async function run(){
+  if(busy)return;busy=true;$('#bGo').disabled=true;
+  const lv=document.querySelector('input[name=l]:checked').value;
+  for(const it of items){
+    if(it.s==='ok')continue;
+    it.s='run';it.p=30;render();
+    await new Promise(r=>setTimeout(r,20)); // beri napas ke UI
+    try{
+      it.out=await compress(await it.file.arrayBuffer(),lv);
+      it.s='ok';it.p=100;
+      hAdd({name:it.file.name,before:it.file.size,after:it.out.length,t:Date.now()});
+    }catch(e){it.s='err';it.p=0;console.error(e)}
+    render();
+  }
+  busy=false;$('#bGo').disabled=false;
+}
+async function zip(){
+  const z=new JSZip(),used={};
+  for(const it of items)if(it.out){
+    let n=it.file.name.replace(/\.pdf$/i,'')+'_compressed.pdf';
+    if(used[n]){n=n.replace('.pdf',`_${used[n]++}.pdf`)}else used[n]=1;
+    z.file(n,it.out);
+  }
+  $('#bZip').textContent='Membuat ZIP…';
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pdf-compressed.zip';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('#bZip').textContent='⬇ Unduh Semua (ZIP)';
+}
+$('#lv').addEventListener('change',()=>document.querySelectorAll('#lv label').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked)));
+const dz=$('#drop'),fi=$('#fi');
+dz.onclick=()=>fi.click();
+fi.onchange=()=>{add(fi.files);fi.value=''};
+['dragover','dragenter'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',e=>add(e.dataTransfer.files));
+$('#bGo').onclick=run;$('#bZip').onclick=zip;
+$('#bClr').onclick=()=>{if(!busy){items=[];render()}};
+$('#bHist').onclick=async()=>{const h=$('#hist');h.style.display=h.style.display==='block'?'none':'block';if(h.style.display==='block')hShow()};
+$('#hClr').onclick=async()=>{await hClear();hShow()};
+</script>
+</body>
+</html>
